@@ -1,11 +1,9 @@
-"""
-pages/설명.py  — GuideAgent URL 연결 버전 (라이트모드)
-"""
+"""pages/3_설명.py — 통합 방식 (라이트모드)"""
 from __future__ import annotations
 import streamlit as st
-import api_client as api
-from session import init_shared_session
-from styles import inject_css
+from ui import api_client as api
+from ui.session import init_shared_session
+from ui.styles import inject_css
 
 st.set_page_config(page_title="복지 안내 AI · 정책 설명", page_icon="📖", layout="wide")
 inject_css()
@@ -31,14 +29,23 @@ QUICK_POLICIES = {
     "문화누리카드": "문화누리카드가 뭔지 어디서 쓸 수 있는지 알려줘",
 }
 
-
 st.title("📖 정책 설명")
 st.caption("어려운 복지 용어나 정책 내용을 쉽게 설명해 드려요. 공문서 사진을 올려도 됩니다.")
 st.markdown("---")
 
+# 사이드바: 빠른 질문
+with st.sidebar:
+    st.markdown("**💡 자주 묻는 질문**")
+    for q in QUICK_QUESTIONS:
+        if st.button(q, key=f"qq_{q}", use_container_width=True):
+            st.session_state["guide_prefill"] = q; st.rerun()
+    st.markdown("---")
+    if st.button("🗑️ 대화 초기화", use_container_width=True):
+        st.session_state.guide_messages = []
+        st.session_state.pop("guide_prefill", None); st.rerun()
+
 chat_col, img_col = st.columns([1.8, 1], gap="large")
 
-# ══ 왼쪽: 텍스트 채팅 ══════════════════════════════════════════════════
 with chat_col:
     st.markdown('<div class="section-header">💬 질문하기</div>', unsafe_allow_html=True)
 
@@ -75,7 +82,6 @@ with chat_col:
                     st.session_state.guide_messages.append({"role":"assistant","content":err})
         st.rerun()
 
-# ══ 오른쪽: 이미지 설명 ════════════════════════════════════════════════
 with img_col:
     st.markdown('<div class="section-header">📎 공문서 사진 설명</div>', unsafe_allow_html=True)
     st.caption("공문서나 안내문 사진을 올리면 내용을 쉽게 설명해 드려요.")

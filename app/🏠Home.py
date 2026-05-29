@@ -2,12 +2,12 @@
 홈.py  — 개인정보 입력 + 선택 정책 대시보드 (라이트모드 / URL 연결)
 """
 import streamlit as st
-from session import (
+from ui.session import (
     SELECTED_POLICIES, USER_PROFILE,
     get_profile, get_selected_policies,
     init_shared_session, profile_summary, remove_policy,
 )
-from styles import inject_css
+from ui.styles import inject_css
 
 st.set_page_config(page_title="복지 안내 AI · 홈", page_icon="🏠", layout="wide")
 inject_css()

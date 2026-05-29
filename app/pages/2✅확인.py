@@ -1,25 +1,17 @@
-"""
-pages/확인.py  — HelperAgent URL 연결 버전 (라이트모드)
-"""
+"""pages/2_확인.py — 통합 방식 (라이트모드)"""
 from __future__ import annotations
 import streamlit as st
-import api_client as api
-from session import (
-    get_selected_policies, init_shared_session, remove_policy,
-)
-from styles import inject_css
+from ui import api_client as api
+from ui.session import get_selected_policies, init_shared_session, remove_policy
+from ui.styles import inject_css
 
 st.set_page_config(page_title="복지 안내 AI · 서류 확인", page_icon="📁", layout="wide")
 inject_css()
 init_shared_session()
 
-# ── 페이지 전용 세션 ──────────────────────────────────────────────────
-for k, v in [("helper_active_policy", None),
-             ("helper_messages", []),
-             ("helper_session_id", "confirm_user")]:
+for k, v in [("app_active_policy", None), ("app_messages", []), ("app_session_id", "confirm_user")]:
     if k not in st.session_state:
         st.session_state[k] = v
-
 
 st.title("📁 서류 확인 · 준비")
 st.caption("선택한 정책의 신청 서류를 단계별로 준비할 수 있어요.")
@@ -42,7 +34,7 @@ with list_col:
             ptarget  = pol.get("지원대상","")
             pcls     = pol.get("정책분류","")
             pdocs    = pol.get("제출서류","")
-            is_active = (st.session_state.helper_active_policy == pname)
+            is_active = (st.session_state.app_active_policy == pname)
             tc = "badge-orange" if "소년소녀" in ptarget else "badge-blue"
             tl = "소년소녀가장" if "소년소녀" in ptarget else "기초수급"
             active_border = "border:1.5px solid #4f6ef7;" if is_active else ""
@@ -62,30 +54,26 @@ with list_col:
                 btn_label = "▶ 계속 진행" if is_active else "📋 서류 준비 시작"
                 if st.button(btn_label, key=f"start_{pname}", use_container_width=True,
                              type="primary" if is_active else "secondary"):
-                    if st.session_state.helper_active_policy != pname:
-                        # 새 정책 시작 — 기존 세션 리셋
-                        api.helper_chat(st.session_state.helper_session_id, "처음")
-                        st.session_state.helper_messages = []
-                        st.session_state.helper_active_policy = pname
+                    if st.session_state.app_active_policy != pname:
+                        st.session_state.app_messages = []
+                        st.session_state.app_active_policy = pname
                         with st.spinner("준비 중..."):
                             try:
-                                answer = api.helper_chat(
-                                    st.session_state.helper_session_id, pname)
-                                st.session_state.helper_messages.append(
-                                    {"role":"assistant","content":answer})
+                                answer = api.application_chat(st.session_state.app_session_id, pname)
+                                st.session_state.app_messages.append({"role":"assistant","content":answer})
                             except Exception as e:
                                 st.error(str(e))
                     st.rerun()
             with b2:
                 if st.button("✕", key=f"rem_{pname}", help="목록에서 제거"):
-                    if st.session_state.helper_active_policy == pname:
-                        st.session_state.helper_active_policy = None
-                        st.session_state.helper_messages = []
+                    if st.session_state.app_active_policy == pname:
+                        st.session_state.app_active_policy = None
+                        st.session_state.app_messages = []
                     remove_policy(pname); st.rerun()
 
 # ══ 오른쪽: 채팅 + 서류 검증 ══════════════════════════════════════════
 with chat_col:
-    active = st.session_state.helper_active_policy
+    active = st.session_state.app_active_policy
 
     if not active:
         st.markdown("""
@@ -98,48 +86,39 @@ with chat_col:
                     unsafe_allow_html=True)
         tab_chat, tab_verify = st.tabs(["💬 단계별 안내", "📎 서류 이미지 검증"])
 
-        # ── 탭1: 단계별 채팅 ────────────────────────────────────────────
         with tab_chat:
             with st.container(height=430):
-                if not st.session_state.helper_messages:
-                    st.info("왼쪽에서 정책을 선택하면 안내가 시작됩니다.")
-                for msg in st.session_state.helper_messages:
+                for msg in st.session_state.app_messages:
                     with st.chat_message(msg["role"]):
                         st.markdown(msg["content"])
 
-            # 빠른 버튼
             qb = st.columns(4)
-            for col, (cmd, icon) in zip(qb, [("완료","✅"),("건너뛰기","⏭"),("전체 보기","📋"),("처음으로","🔄")]):
+            for col, (cmd, icon) in zip(qb, [("완료","✅"),("건너뛰기","⏭"),("서류 목록","📋"),("처음으로","🔄")]):
                 with col:
                     if st.button(f"{icon} {cmd}", key=f"q_{cmd}", use_container_width=True):
-                        st.session_state.helper_messages.append({"role":"user","content":cmd})
+                        st.session_state.app_messages.append({"role":"user","content":cmd})
                         with st.spinner("처리 중..."):
                             try:
-                                answer = api.helper_chat(st.session_state.helper_session_id, cmd)
+                                answer = api.application_chat(st.session_state.app_session_id, cmd)
                             except Exception as e:
                                 answer = f"⚠️ 오류: {e}"
                         if cmd == "처음으로":
-                            st.session_state.helper_active_policy = None
-                            st.session_state.helper_messages = []
+                            st.session_state.app_active_policy = None
+                            st.session_state.app_messages = []
                         else:
-                            st.session_state.helper_messages.append({"role":"assistant","content":answer})
+                            st.session_state.app_messages.append({"role":"assistant","content":answer})
                         st.rerun()
 
-            if prompt := st.chat_input("답변 또는 명령을 입력하세요... (완료 / 건너뛰기 / 서류 목록)"):
-                st.session_state.helper_messages.append({"role":"user","content":prompt})
+            if prompt := st.chat_input("메시지를 입력하세요... (완료 / 건너뛰기)"):
+                st.session_state.app_messages.append({"role":"user","content":prompt})
                 with st.spinner("처리 중..."):
                     try:
-                        answer = api.helper_chat(st.session_state.helper_session_id, prompt)
+                        answer = api.application_chat(st.session_state.app_session_id, prompt)
                     except Exception as e:
                         answer = f"⚠️ 오류: {e}"
-                if prompt.lower() in ("처음","reset","다시","초기화"):
-                    st.session_state.helper_active_policy = None
-                    st.session_state.helper_messages = []
-                else:
-                    st.session_state.helper_messages.append({"role":"assistant","content":answer})
+                st.session_state.app_messages.append({"role":"assistant","content":answer})
                 st.rerun()
 
-        # ── 탭2: 서류 이미지 검증 ───────────────────────────────────────
         with tab_verify:
             st.markdown(f"**{active}** 신청에 필요한 서류 사진을 올려주세요.")
             st.caption("서류가 맞는지, 올바르게 발급/작성됐는지 확인해 드려요.")
@@ -154,16 +133,16 @@ with chat_col:
                 if st.button("🔍 서류 검증하기", use_container_width=True, type="primary"):
                     with st.spinner("서류를 분석하는 중..."):
                         try:
-                            result = api.helper_verify(
+                            result = api.application_verify(
                                 image_bytes=uploaded.read(),
                                 filename=uploaded.name,
-                                policy_name=active,
+                                session_id=st.session_state.app_session_id,
                                 question=extra_q or None,
                             )
                             st.markdown("---")
                             st.markdown("### 🔍 검증 결과")
                             st.markdown(result)
-                            st.session_state.helper_messages += [
+                            st.session_state.app_messages += [
                                 {"role":"user",      "content":f"📎 서류 이미지 업로드 ({uploaded.name})"},
                                 {"role":"assistant", "content":result},
                             ]

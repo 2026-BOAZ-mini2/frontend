@@ -1,0 +1,25 @@
+# Web framework (배포 시 필요, 로컬 통합은 선택)
+fastapi>=0.110.0
+uvicorn[standard]>=0.29.0
+python-multipart>=0.0.9
+
+# Streamlit
+streamlit>=1.35.0
+
+# LLM
+google-genai>=0.8.0
+
+# LangGraph (Orchestrator)
+langgraph>=0.1.0
+
+# LightRAG (Search + Guide Agent)
+sentence-transformers>=3.0.0
+numpy>=1.24.0
+
+# Naive RAG (Application Agent)
+chromadb>=0.5.0
+
+# Utilities
+pydantic>=2.0.0
+python-dotenv>=1.0.0
+tqdm>=4.66.0

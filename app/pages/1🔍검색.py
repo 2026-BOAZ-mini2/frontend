@@ -1,14 +1,12 @@
-"""
-pages/검색.py  — SearchAgent URL 연결 버전 (라이트모드)
-"""
+"""pages/1_검색.py — 통합 방식 (라이트모드)"""
 from __future__ import annotations
 import streamlit as st
-import api_client as api
-from session import (
+from ui import api_client as api
+from ui.session import (
     SEARCH_RESULTS, add_policy, get_profile, get_selected_policies,
     init_shared_session, profile_summary, profile_to_query,
 )
-from styles import inject_css
+from ui.styles import inject_css
 
 st.set_page_config(page_title="복지 안내 AI · 혜택 검색", page_icon="🔍", layout="wide")
 inject_css()
@@ -25,10 +23,6 @@ CATEGORIES = {
     "아동·청소년":  "아동 청소년 소년소녀",
 }
 
-st.title("🔍 혜택 검색")
-st.caption("내 조건에 맞는 복지 혜택을 찾아드릴게요.")
-st.markdown("---")
-
 profile    = get_profile()
 filter_col, result_col = st.columns([1, 1.8], gap="large")
 
@@ -37,11 +31,11 @@ with filter_col:
     st.markdown('<div class="section-header">⚙️ 검색 조건</div>', unsafe_allow_html=True)
 
     if profile.get("age"):
-        summary = profile_summary(profile)
+        from app.ui.session import profile_summary
         st.markdown(f"""
 <div class="profile-box" style="padding:12px 16px;">
     <div style="font-size:12px;color:#7a7f99;margin-bottom:3px;">📌 현재 내 정보</div>
-    <div style="font-size:14px;color:#1a1d2e;font-weight:600;">{summary}</div>
+    <div style="font-size:14px;color:#1a1d2e;font-weight:600;">{profile_summary(profile)}</div>
 </div>""", unsafe_allow_html=True)
     else:
         st.warning("홈에서 개인 정보를 먼저 입력하면 더 정확한 결과를 얻을 수 있어요.")
@@ -60,18 +54,24 @@ with filter_col:
     st.markdown("**직접 검색어 입력** *(선택)*")
     custom_query = st.text_input("", placeholder="예) 65세 노인 혼자 사는 경우",
                                  label_visibility="collapsed")
+
+    # 대화형 검색 세션 ID
+    search_session = "search_page_user"
+
     st.markdown("---")
-    search_clicked = st.button("🔍 검색하기", use_container_width=True, type="primary")
-    if st.button("🔄 검색 초기화", use_container_width=True):
-        st.session_state[SEARCH_RESULTS] = ""; st.rerun()
+    col_a, col_b = st.columns(2)
+    with col_a:
+        search_clicked = st.button("🔍 검색하기", use_container_width=True, type="primary")
+    with col_b:
+        if st.button("🔄 초기화", use_container_width=True):
+            st.session_state[SEARCH_RESULTS] = ""; st.rerun()
 
 # ── 검색 실행 ──────────────────────────────────────────────────────────
 if search_clicked:
-    base_query   = profile_to_query(profile)
-    cat_kw       = " ".join(CATEGORIES[c] for c in selected_cats if c in CATEGORIES)
-    full_query   = " ".join(filter(None, [base_query, cat_kw, custom_query])).strip() \
-                   or "기초생활수급자 복지 혜택"
-    user_cond    = base_query if profile.get("age") else None
+    base_query = profile_to_query(profile)
+    cat_kw     = " ".join(CATEGORIES[c] for c in selected_cats if c in CATEGORIES)
+    full_query = " ".join(filter(None, [base_query, cat_kw, custom_query])).strip()                  or "기초생활수급자 복지 혜택"
+    user_cond  = base_query if profile.get("age") else None
 
     with result_col:
         with st.spinner("혜택을 검색하는 중..."):

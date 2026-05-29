@@ -8,6 +8,7 @@ app/ui/session.py
 from __future__ import annotations
 
 import streamlit as st
+import uuid
 
 
 # ── 공유 세션 키 상수 ─────────────────────────────────────────────────
@@ -22,6 +23,7 @@ def init_shared_session() -> None:
     각 페이지 최상단에서 호출합니다.
     """
     defaults: dict = {
+        "session_id": str(uuid.uuid4()),
         USER_PROFILE: {
             "name":          "",
             "age":           "",
